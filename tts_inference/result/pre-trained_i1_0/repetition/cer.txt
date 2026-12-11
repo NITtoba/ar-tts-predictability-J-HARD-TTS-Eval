@@ -1,0 +1,3 @@
+CER_best: 49.88[%]
+CER_average: 49.88[%]
+CER_worst: 49.88[%]

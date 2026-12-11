@@ -13,3 +13,5 @@ result/rhyme/*.txt
 result/rhyme/*.jsonl
 result/short/*.txt
 result/short/*.jsonl
+
+tts_inference/tts_data

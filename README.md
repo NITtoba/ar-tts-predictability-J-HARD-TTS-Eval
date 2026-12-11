@@ -1,4 +1,34 @@
 # J-HARD-TTS-Eval
+
+
+このリポジトリは、音声トークンの表現が音声合成の安定性に与える影響を調べる実験 `ar-tts-predictability` のために、小笠原海斗が改変したフォークです。
+同じ反復文（`repetition`）と未完文（`continuation`）を使い、表現条件ごとに Kanade の生成音声を比較します。
+
+**フォーク元** [Parakeet-Inc/J-HARD-TTS-Eval](https://github.com/Parakeet-Inc/J-HARD-TTS-Eval)<br>
+**基点コミット** [`5608697`](https://github.com/Parakeet-Inc/J-HARD-TTS-Eval/commit/5608697826de074796f60ac601be13dbde880ba7)
+
+条件を切り替えて同じ手順で評価できるよう、文字起こし用の `asr.py` と文字誤り率（CER）を集計する `cer.py` を変更しました。
+評価する文の種類、発話あたりの生成回数、結果の保存先をコマンドライン引数で指定できます。
+
+生成音声の保存先 `tts_inference/tts_data/` は `.gitignore` に追加しました。
+
+### 追加したファイルと評価結果
+
+| 内容 | 追加したファイル |
+| --- | --- |
+| 評価の実行方法と、生成音声や推論トレースの入手方法 | [tts_inference/README.md](tts_inference/README.md) |
+| Kanade の音声生成と、生成時のトークン確率や終了理由の記録 | `tts_inference/infer.py`、`tts_inference/token_trace.py` |
+| 条件ごとに音声を一括生成 | `tts_inference/run_eval_d0-d2.sh`、`tts_inference/run_eval_i1-i3-s.sh` |
+| 生成音声をまとめて文字起こしし、文字誤り率を集計 | `tts_inference/run_asr-cer_d0-d2.sh`、`tts_inference/run_asr-cer_i1-i3-s.sh` |
+| 全条件で共通に使う LibriSpeech の参照音声と出典（CC BY 4.0） | `tts_inference/reference/260-123286-0028.orig.wav`、[tts_inference/reference/LICENSE](tts_inference/reference/LICENSE) |
+| 7 条件をそれぞれ 3 つの乱数シードで評価した文字起こしと文字誤り率 | [tts_inference/result/](tts_inference/result/) |
+
+<br><br><br><br><br><br><br><br><br>
+
+---
+
+<br>
+
 [![Paper](https://img.shields.io/badge/Paper-Japanese-red)](https://drive.google.com/file/d/1CZ74Nvmca7nneK2zCfRyogFAMVLUx0Ik/view?usp=drive_link)
 [![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Dataset-blue)](https://huggingface.co/datasets/Parakeet-Inc/J-HARD-TTS-Eval)
 
@@ -31,22 +61,6 @@ Each utterance is accompanied by prompt audio and a transcript for zero-shot syn
 Following the approach of the prior work [Seed-TTS-Eval](https://github.com/BytedanceSpeech/seed-tts-eval) [1], these were sourced from the [Common Voice](https://commonvoice.mozilla.org/en) dataset ([Hugging Face link](https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0)).
 Since Common Voice contains many recordings with poor recording environments or short durations, we selected prompt candidates by filtering for audio that has a speech duration of 5 seconds or longer after removing leading and trailing silence, and a UTMOS [2] score of 2.5 or higher. From these candidates, the final prompts were randomly selected.
 The data can be accessed using the Hugging Face Datasets library as described below, but you can download in bulk from [this Google Drive link](https://drive.google.com/file/d/1pcnRvqgNFcyGk0RzeWoxAXrCaQRCukOc/view?usp=drive_link).
-
-# Install
-
-```sh
-# clone this repo
-$ git clone git@github.com:Parakeet-Inc/J-HARD-TTS-Eval.git
-
-# optional: if uv is not installed
-$ pip install uv
-
-# create virtual environment and install dependencies
-$ uv sync
-
-# download speaker embedding model (WavLM-Large ECAPA-TDNN)
-$ gdown --fuzzy https://drive.google.com/file/d/1-aE1NfzpRCLxA4GUxX9ITI3F9LlbtEGP/view?pli=1
-```
 
 
 # Evaluation
@@ -298,3 +312,9 @@ Shuhei Imai, et al. "A Study on a High-Diﬃculty Japanese Text-to-Speech Corpus
   month     = {9}
 }
 ```
+
+# License
+
+The source code is licensed under the [Apache License 2.0](LICENSE).
+The bundled reference audio in `tts_inference/reference/` is derived from LibriSpeech and is licensed separately under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+See [the reference audio license and attribution](tts_inference/reference/LICENSE) for details.

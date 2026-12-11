@@ -1,3 +1,10 @@
+# Modified by Kaito Ogasawara for ar-tts-predictability.
+#
+# Modifications:
+# - Added command-line overrides for CER evaluation.
+# - Added automatic creation of output directories.
+
+import argparse
 import json
 import re
 import unicodedata
@@ -81,15 +88,27 @@ def normalize_text(text: str) -> str:
     return text
 
 
-def main():
-    # load config
+def parse_args():
     cfg = OmegaConf.load(CONFIG_PATH)
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--result-dir-path-root", type=Path, default=Path(cfg.result_dir_path_root)
+    )
+    parser.add_argument("--subsets", nargs="+", default=list(cfg.subsets))
+    parser.add_argument(
+        "--n-times-per-sample", type=int, default=int(cfg.n_times_per_sample)
+    )
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
 
     # cer for each subset
-    ids = [i for i in range(cfg.n_times_per_sample)]
-    for subset_name in cfg.subsets:
+    ids = [i for i in range(args.n_times_per_sample)]
+    for subset_name in args.subsets:
         # load ASR result
-        with open(Path(cfg.result_dir_path_root) / subset_name / "asr.jsonl", "r") as f:
+        with open(args.result_dir_path_root / subset_name / "asr.jsonl", "r") as f:
             jsonl_data = [json.loads(line) for line in f.read().splitlines()]
 
         text_list = []
@@ -166,13 +185,15 @@ def main():
         cer_worst = jiwer.cer(text_list, hypo_cer_worst_list) * 100
 
         # output results
-        with open(Path(cfg.result_dir_path_root) / subset_name / "cer.txt", "w") as f:
+        output_dir = args.result_dir_path_root / subset_name
+        output_dir.mkdir(parents=True, exist_ok=True)
+        with open(output_dir / "cer.txt", "w") as f:
             f.write(
                 f"CER_best: {cer_best:#.4g}[%]\n"
                 f"CER_average: {cer_average:#.4g}[%]\n"
                 f"CER_worst: {cer_worst:#.4g}[%]"
             )
-        with open(Path(cfg.result_dir_path_root) / subset_name / "cer.jsonl", "w") as f:
+        with open(output_dir / "cer.jsonl", "w") as f:
             for item in outputs:
                 f.write(json.dumps(item, ensure_ascii=False) + "\n")
 

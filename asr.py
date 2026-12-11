@@ -1,3 +1,11 @@
+# Modified by Kaito Ogasawara for ar-tts-predictability.
+#
+# Modifications:
+# - Added command-line arguments to override configuration values.
+# - Added automatic creation of output directories.
+# - Pinned the Whisper and ReazonSpeech ASR model revisions.
+
+import argparse
 import json
 import warnings
 from pathlib import Path
@@ -115,10 +123,11 @@ class WhisperASR:
 
     def __init__(self):
         model_id = "openai/whisper-large-v3"
-        self.processor = WhisperProcessor.from_pretrained(model_id)
+        revision = "06f233fe06e710322aca913c1bc4249a0d71fce1"
+        self.processor = WhisperProcessor.from_pretrained(model_id, revision=revision)
         self.model = (
             WhisperForConditionalGeneration.from_pretrained(
-                model_id, dtype=torch.float16
+                model_id, revision=revision, dtype=torch.float16
             )
             .eval()
             .to("cuda")
@@ -160,7 +169,14 @@ class ReazonSpeechESPNetv2ASR:
     """
 
     def __init__(self):
-        self.reazonspeech_espnet = espnet_asr.load_model(device="cuda")
+        from espnet2.bin.asr_inference import Speech2Text
+
+        self.reazonspeech_espnet = Speech2Text.from_pretrained(
+            "https://huggingface.co/reazon-research/reazonspeech-espnet-v2"
+            "@55332b8a20417c36a53a64708ab4b326d5602875",
+            lm_weight=0,
+            device="cuda",
+        )
 
     def asr_batch(self, wavs: List[torch.Tensor]):
         """
@@ -185,9 +201,25 @@ class ReazonSpeechESPNetv2ASR:
         return hypos
 
 
-def main():
-    # load config
+def parse_args():
     cfg = OmegaConf.load(CONFIG_PATH)
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--wav-dir-path-root", type=Path, default=Path(cfg.wav_dir_path_root)
+    )
+    parser.add_argument(
+        "--result-dir-path-root", type=Path, default=Path(cfg.result_dir_path_root)
+    )
+    parser.add_argument("--corpora-dir-path", type=Path, default=Path(cfg.corpora_dir_path))
+    parser.add_argument("--subsets", nargs="+", default=list(cfg.subsets))
+    parser.add_argument(
+        "--n-times-per-sample", type=int, default=int(cfg.n_times_per_sample)
+    )
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
 
     # load asr models
     print("Loading ASR models...")
@@ -196,15 +228,15 @@ def main():
     print("ASR models loaded.")
 
     # process each subset
-    ids = [i for i in range(cfg.n_times_per_sample)]
-    for subset_name in cfg.subsets:
+    ids = [i for i in range(args.n_times_per_sample)]
+    for subset_name in args.subsets:
         print(f"Processing subset: {subset_name}")
-        corpora_path = Path(cfg.corpora_dir_path) / f"{subset_name}.txt"
-        wav_dir_path = Path(cfg.wav_dir_path_root) / subset_name
+        corpora_path = args.corpora_dir_path / f"{subset_name}.txt"
+        wav_dir_path = args.wav_dir_path_root / subset_name
 
         # load dataset and dataloader
         dataset = AudioDataset(
-            corpora_path, wav_dir_path, n_times=cfg.n_times_per_sample
+            corpora_path, wav_dir_path, n_times=args.n_times_per_sample
         )
         dataloader = DataLoader(
             dataset,
@@ -228,7 +260,8 @@ def main():
             )
 
         # write to JSONL file
-        output_file_path = Path(cfg.result_dir_path_root) / subset_name / "asr.jsonl"
+        output_file_path = args.result_dir_path_root / subset_name / "asr.jsonl"
+        output_file_path.parent.mkdir(parents=True, exist_ok=True)
         with open(output_file_path, "w") as f:
             for item in outputs:
                 f.write(json.dumps(item, ensure_ascii=False) + "\n")
